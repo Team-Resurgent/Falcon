@@ -33,8 +33,7 @@ sees a real camera. No app patching.
 **Milestone 1 (this repo):** stream a pre-encoded animated **MJPEG** test card (320×240
 on the Xbox; 160×120 and 640×480 also supported) that the retail Xbox Video Chat app displays live in its self-view window.
 Audio (the separate Xbox Communicator, a.k.a. "Hawk" — see
-[Eagle](https://github.com/Team-Resurgent/Eagle)), real
-camera input are future work.
+[Eagle](https://github.com/Team-Resurgent/Eagle)) and real camera input are future work.
 
 ## How it works
 
