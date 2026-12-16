@@ -91,6 +91,7 @@ static void resubmit_cur(uint8_t rhport) {
 // watchdog to retry.
 static void falcon_arm_next(uint8_t rhport) {
     if (s_inflight) return;
+    if (ov519_stream_hold()) return;   // start delay / inter-frame gap: arm nothing, SOF watchdog retries
     if (s_last_err && s_cur_len != 0) {
         if (s_cur_is_sof || ++s_resend <= FALCON_ISO_RESEND_MAX) {
             resubmit_cur(rhport);

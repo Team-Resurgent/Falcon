@@ -20,6 +20,9 @@ Usage:
 import argparse
 import os
 from PIL import Image, ImageDraw
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from jpeg_h4v1 import encode_h4v1, encode_xbox420
 
 W, H = 320, 240
 
@@ -77,7 +80,7 @@ def main():
     ap.add_argument("--out", required=True, help="output C header path")
     ap.add_argument("--frames", type=int, default=16)
     ap.add_argument("--square", type=int, default=40)
-    ap.add_argument("--quality", type=int, default=75)
+    ap.add_argument("--quality", type=int, default=72)
     ap.add_argument("--dump-dir", default=None, help="also write .jpg files here")
     ap.add_argument("--solid", default=None,
                     help="R,G,B -> emit solid-colour frames (decode-vs-delivery test)")
@@ -110,11 +113,11 @@ def main():
             img = make_frame(p, args.frames, args.square)
         import io
         buf = io.BytesIO()
-        # baseline (progressive=False), 4:2:2 subsampling to match the OV519's
-        # YH2V1 scan; complete tables so it decodes standalone.
-        img.save(buf, format="JPEG", quality=args.quality,
-                 progressive=False, subsampling="4:2:2", optimize=False)
-        data = buf.getvalue()
+        # baseline (progressive=False), 4:1:1 subsampling (Y sampled 4x1). The Xbox
+        # Video Chat app programs OV519 reg 0x25 (Format) = 0x01 = YUV411 (datasheet:
+        # 11=422, 10=420, 01=411, 00=400), so the JPEG it expects is H4V1. Complete
+        # tables so it decodes standalone.
+        data = encode_xbox420(img, args.quality)   # 4:2:0, Xbox segment order (SOF0 @ 0x24e)
         assert data[:4] == b"\xff\xd8\xff\xe0", "expected JFIF baseline SOI/APP0"
         blobs.append(data)
         if args.dump_dir:

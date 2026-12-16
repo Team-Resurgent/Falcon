@@ -24,6 +24,10 @@ void ov519_stream_restart_frame(void);
 // True while the next packet to send is the frame's SOF (must never be skipped).
 bool ov519_stream_at_sof(void);
 
+// True while the packetizer is deliberately idle (start delay / inter-frame gap);
+// the class driver must not arm an iso transfer then.
+bool ov519_stream_hold(void);
+
 // Fill ONE iso packet (<= maxpkt bytes) of the continuous OV519 stream into `buf`
 // and return its length. Successive calls walk a state machine per frame:
 //   * SOF packet:  FF FF FF 50 + 16B header, then up to (maxpkt-16) JPEG bytes.

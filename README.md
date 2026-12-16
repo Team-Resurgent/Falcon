@@ -22,13 +22,18 @@ Falcon makes an ESP32-S3 present itself as the **original Xbox Video Camera**
 **unmodified** host — the Xbox Video Chat app, or Linux `gspca_ov519` on a PC —
 sees a real camera. No app patching.
 
-> 🚧 **Work in progress.** The Xbox Video Chat app **accepts and enumerates the
-> device** as a real camera, but **video does not display yet** — getting the
-> MJPEG stream to actually render on the Xbox is the current focus.
+<p align="center">
+  <img src="docs/xbox-video-chat-preview.png" alt="Falcon's test card live in the original Xbox Video Chat app" width="540"><br>
+  <i>Falcon's animated test card, captured from an original Xbox running the retail Video Chat app.</i>
+</p>
 
-**Milestone 1 (this repo):** stream a scrolling-checkerboard **MJPEG** at 320×240
-so you can *see* video end to end. Audio (the separate Xbox Communicator, a.k.a.
-"Hawk") and the Xbox-side capture sample are future work.
+> ✅ **Working on a real Xbox.** The retail Xbox Video Chat app detects the device
+> as a camera and shows live colour video from it.
+
+**Milestone 1 (this repo):** stream a pre-encoded animated **MJPEG** test card at
+320×240 that the retail Xbox Video Chat app displays live in its self-view window.
+Audio (the separate Xbox Communicator, a.k.a. "Hawk"), other resolutions and real
+camera input are future work.
 
 ## How it works
 
@@ -104,14 +109,24 @@ Wireshark+USBPcap to watch the OV519 control traffic and carve out a JPEG.
 
 ## Status / notes
 
-- The USB descriptors, OV519 control emulation, and MJPEG framing follow the
-  hardware-verified research spec; frames decode on Linux `gspca_ov519`,
-  PSCam4Windows, and picojpeg.
-- On a real Xbox the device enumerates, completes the OV519/OV7648 handshake, and
-  streams a continuous, gap-free MJPEG that the console's OHCI physically receives
-  in full (verified via on-console OHCI register/descriptor reads).
-- **Known limitation:** the retail *Xbox Video Chat* self-view stays green. Every
-  measurable layer of the device matches a real camera, but the app's own in-XBE
-  OHCI/usbcamd iso-URB completion doesn't engage for the received stream — an
-  app-internal issue not influenceable from the device side. The emulator is
-  correct for other consumers (Darkone test harness, Linux gspca, PSCam4Windows).
+- **Works:** on an original Xbox the retail *Xbox Video Chat* app enumerates the
+  device, runs its full OV519/OV7648 init, and shows the animated test card in
+  correct colour (see the screenshot above). Frames also decode on Linux
+  `gspca_ov519`, PSCam4Windows and picojpeg.
+- **Delivery:** a continuous, gap-free MJPEG over the iso IN endpoint (alt 3,
+  768-byte packets at 320×240), received in full by the console's OHCI.
+- **Xbox Video Chat compatibility (the "green screen" fix).** The retail app embeds a
+  Windows `usbcamd`-style minidriver with a few hard requirements on the JPEG:
+  - SOF0 (`FF C0`) must sit at **byte `0x24E`** — segment order SOI, APP0, DQT×2,
+    DHT×4, SOF0, SOS. Anything else is rejected and the preview stays solid green.
+  - The JPEG must be **4:2:0** (H2V2): the app maps it to I420 with 160×120 chroma
+    planes. 4:1:1/4:2:2 give mis-registered colour.
+  - The OV519 header format byte `[0x0A]` must be `0x01` (12 bpp I420); `0x00` is
+    luma-only.
+  `tools/jpeg_h4v1.py:encode_xbox420()` produces exactly this layout (and asserts it).
+- **Limitations / future work:**
+  - Video is a fixed pre-encoded test card (no real camera or live source yet);
+    replace it with `tools/gen_checkerboard_jpegs.py --image <file> [--animate]`.
+  - Only the 320×240 mode has been tested on the Xbox; other resolutions the app
+    offers (160×120, 176×144, 352×288, 640×480) are untested.
+  - No audio: the Xbox Communicator ("Hawk") is a separate device and isn't emulated.

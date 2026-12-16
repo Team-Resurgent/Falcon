@@ -68,8 +68,8 @@ static const uint8_t s_config_desc[] = {
 // ---- Strings -------------------------------------------------------------
 static const char *const s_strings[] = {
     (const char[]){ 0x09, 0x04 },   // 0: LangID 0x0409
-    "Microsoft",                    // 1: iManufacturer
-    "Xbox Video Camera",            // 2: iProduct
+    "Microsoft       ",             // 1: iManufacturer (real camera EEPROM pads to 16)
+    "Xbox Video Camera       ",     // 2: iProduct (padded like the real EEPROM)
 };
 
 // esp_tinyusb builds tud_descriptor_*_cb from these (passed to

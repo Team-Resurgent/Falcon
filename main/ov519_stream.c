@@ -17,6 +17,15 @@
 #include <string.h>
 #include "ov519_emu.h"
 #include "checkerboard_jpegs.h"
+#include "esp_timer.h"
+
+// Pacing: wait START_DELAY_US after SET_INTERFACE before the first frame, then
+// stream frames back-to-back (FRAME_GAP_US = 0; raise it to lower the frame rate).
+// A hold is implemented by simply NOT arming a transfer (zero-length iso packets
+// crash the ESP32-S3 DWC2 DMA), the host sees a data underrun, which it accepts.
+#define START_DELAY_US 500000
+#define FRAME_GAP_US   0
+static int64_t s_hold_until;
 
 #define OV519_HDR_LEN   16
 
@@ -34,6 +43,12 @@ static uint32_t s_frame;     // index into cb_frames[]
 static uint32_t s_off;       // byte offset within the current JPEG
 static uint8_t  s_phase;     // PH_SOF / PH_BODY / PH_EOF / PH_IDLE
 static uint32_t s_idle;      // idle packets remaining before the next frame
+static bool     s_first;     // next packet is the initial "frame without data"
+static bool s_phase_is_idle(void) { return s_phase == PH_IDLE; }
+
+bool ov519_stream_hold(void) {
+    return s_phase_is_idle() && esp_timer_get_time() < s_hold_until;
+}
 
 static void write_ov519_header(uint8_t *buf, uint8_t marker) {
     // Byte-exact OV519 SOF/EOF header from PCSX2's hardware-proven EyeToy
@@ -43,14 +58,19 @@ static void write_ov519_header(uint8_t *buf, uint8_t marker) {
     // but never decoded them -> it hung before showing preview.
     for (int i = 0; i < OV519_HDR_LEN; i++) buf[i] = 0;
     buf[0] = 0xFF; buf[1] = 0xFF; buf[2] = 0xFF; buf[3] = marker;   // 0x50 SOF / 0x51 EOF
-    buf[0x0A] = 0x03;   // format = JPEG
+    // Format code. The Video Chat minidriver maps it to the decode type:
+    // 0 -> 8bpp luma only, 1 -> 12bpp I420 (what the 320x240 I420 mode needs),
+    // 3 -> 16bpp. 0x01 gives full-colour video.
+    buf[0x0A] = 0x01;
 }
 
 void ov519_stream_reset(void) {
     s_frame = 0;
     s_off   = 0;
-    s_phase = PH_SOF;
+    s_phase = PH_IDLE;
     s_idle  = 0;
+    s_first = true;
+    s_hold_until = esp_timer_get_time() + START_DELAY_US;
 }
 
 // Rewind to this frame's SOF. A frame whose SOF packet never reached the host is
@@ -79,6 +99,16 @@ uint32_t ov519_stream_next_packet(uint8_t *buf, uint16_t maxpkt) {
     // byte count on every non-/8 frame -> "incomplete frame" -> error bit -> backoff.
     // Padding rides AFTER the JPEG EOI (FFD9) as zeros, which every decoder ignores.
     uint32_t plen = (jlen + 7u) & ~7u;                       // frame length rounded up to /8
+
+    if (s_first && s_phase == PH_IDLE) {
+        // Stream opens with an empty EOF. Byte 9 bit0 would make the host handler
+        // flag an error and invalidate the frame struct, so keep it clear.
+        s_first = false;
+        write_ov519_header(buf, 0x51);
+        buf[9] = 0x00;
+        s_hold_until = esp_timer_get_time() + FRAME_GAP_US;
+        return OV519_HDR_LEN;
+    }
 
     if (s_phase == PH_SOF) {
         write_ov519_header(buf, 0x50);
@@ -126,5 +156,6 @@ uint32_t ov519_stream_next_packet(uint8_t *buf, uint16_t maxpkt) {
     s_off   = 0;
     s_idle  = PACE_IDLE_PACKETS;
     s_phase = PH_IDLE;
+    s_hold_until = esp_timer_get_time() + FRAME_GAP_US;
     return OV519_HDR_LEN;
 }
