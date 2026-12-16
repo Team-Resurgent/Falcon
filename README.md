@@ -32,7 +32,8 @@ sees a real camera. No app patching.
 
 **Milestone 1 (this repo):** stream a pre-encoded animated **MJPEG** test card at
 320×240 that the retail Xbox Video Chat app displays live in its self-view window.
-Audio (the separate Xbox Communicator, a.k.a. "Hawk"), other resolutions and real
+Audio (the separate Xbox Communicator, a.k.a. "Hawk" — see
+[Eagle](https://github.com/Team-Resurgent/Eagle)), other resolutions and real
 camera input are future work.
 
 ## How it works
@@ -129,4 +130,5 @@ Wireshark+USBPcap to watch the OV519 control traffic and carve out a JPEG.
     replace it with `tools/gen_checkerboard_jpegs.py --image <file> [--animate]`.
   - Only the 320×240 mode has been tested on the Xbox; other resolutions the app
     offers (160×120, 176×144, 352×288, 640×480) are untested.
-  - No audio: the Xbox Communicator ("Hawk") is a separate device and isn't emulated.
+  - No audio: the Xbox Communicator ("Hawk") is a separate device and isn't emulated
+    here — see [Eagle](https://github.com/Team-Resurgent/Eagle) for that.
