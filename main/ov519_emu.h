@@ -10,6 +10,9 @@
 // Presets the OV7648 detection IDs so the host's sensor probe succeeds.
 void ov519_ctrl_reset(void);
 
+// Current value of an emulated OV519 bridge register (as last written by the host).
+uint8_t ov519_ctrl_reg(uint8_t reg);
+
 // --- MJPEG packetizer (ov519_stream.c) -------------------------------------
 // Reset the frame/packet cursor to the start of a fresh frame.
 void ov519_stream_reset(void);

@@ -43,6 +43,8 @@ void ov519_ctrl_reset(void) {
     memcpy(s_sensor, k_ov7648_defaults, sizeof s_sensor);
 }
 
+uint8_t ov519_ctrl_reg(uint8_t reg) { return s_bridge[reg]; }
+
 // I2C/SCCB register indices on the OV519 bridge.
 #define I2C_SADDR_3  0x42   // sub-address for a sensor WRITE
 #define I2C_SADDR_2  0x43   // sub-address for a sensor READ

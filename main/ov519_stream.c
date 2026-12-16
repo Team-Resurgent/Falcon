@@ -18,6 +18,7 @@
 #include "ov519_emu.h"
 #include "checkerboard_jpegs.h"
 #include "esp_timer.h"
+#include "esp_log.h"
 
 // Pacing: wait START_DELAY_US after SET_INTERFACE before the first frame, then
 // stream frames back-to-back (FRAME_GAP_US = 0; raise it to lower the frame rate).
@@ -39,7 +40,8 @@ static int64_t s_hold_until;
 
 enum { PH_SOF = 0, PH_BODY = 1, PH_EOF = 2, PH_IDLE = 3 };
 
-static uint32_t s_frame;     // index into cb_frames[]
+static uint32_t s_frame;     // index into the active frame set
+static const cb_set_t *s_set = &cb_sets[1];   // active size (default 320x240)
 static uint32_t s_off;       // byte offset within the current JPEG
 static uint8_t  s_phase;     // PH_SOF / PH_BODY / PH_EOF / PH_IDLE
 static uint32_t s_idle;      // idle packets remaining before the next frame
@@ -64,7 +66,20 @@ static void write_ov519_header(uint8_t *buf, uint8_t marker) {
     buf[0x0A] = 0x01;
 }
 
+// The host picks the camera's output size with bridge regs 0x10 (width/16) and
+// 0x11 (height/8) before SET_INTERFACE: 160x120, 320x240 or 640x480. (176x144 and
+// 352x288 reuse the 160/320 register values; the app scales those itself.)
+static void select_set(void) {
+    unsigned w = ov519_ctrl_reg(0x10) * 16u, h = ov519_ctrl_reg(0x11) * 8u;
+    const cb_set_t *pick = &cb_sets[1];
+    for (int i = 0; i < CB_SET_COUNT; i++)
+        if (cb_sets[i].w == w && cb_sets[i].h == h) pick = &cb_sets[i];
+    s_set = pick;
+    ESP_LOGI("ov519.strm", "mode regs -> %ux%u, streaming %ux%u", w, h, pick->w, pick->h);
+}
+
 void ov519_stream_reset(void) {
+    select_set();
     s_frame = 0;
     s_off   = 0;
     s_phase = PH_IDLE;
@@ -90,8 +105,8 @@ bool ov519_stream_at_sof(void) {
 
 uint32_t ov519_stream_next_packet(uint8_t *buf, uint16_t maxpkt) {
     if (maxpkt <= OV519_HDR_LEN) return 0;
-    const uint8_t *jpg = cb_frames[s_frame].data;
-    uint32_t jlen = cb_frames[s_frame].len;
+    const uint8_t *jpg = s_set->frames[s_frame].data;
+    uint32_t jlen = s_set->frames[s_frame].len;
 
     // Pad the transmitted image to a multiple of 8 bytes so the EOF length field
     // (image bytes / 8) is EXACT, not rounded up. The Xbox KS framer appears to
@@ -145,14 +160,14 @@ uint32_t ov519_stream_next_packet(uint8_t *buf, uint16_t maxpkt) {
     // and bytes 14-15 (LE) = image-data length / 8. We were sending length 0 every
     // frame -> the parser saw a length mismatch and flagged every frame as an error
     // (fail counter -> backoff -> blank green). Fill the real length now.
-    uint32_t jlen_done = cb_frames[s_frame].len;   // accumulated frame == the JPEG
+    uint32_t jlen_done = s_set->frames[s_frame].len;   // accumulated frame == the JPEG
     uint32_t plen_done = (jlen_done + 7u) & ~7u;    // we transmitted this many (padded to /8)
     write_ov519_header(buf, 0x51);
     buf[9] = 0x00;                                  // standard frame, has image
     uint32_t l8 = plen_done / 8;                    // EXACT: l8*8 == bytes actually sent
     buf[14] = (uint8_t)l8;
     buf[15] = (uint8_t)(l8 >> 8);
-    s_frame = (s_frame + 1) % CHECKERBOARD_FRAME_COUNT;
+    s_frame = (s_frame + 1) % s_set->count;
     s_off   = 0;
     s_idle  = PACE_IDLE_PACKETS;
     s_phase = PH_IDLE;

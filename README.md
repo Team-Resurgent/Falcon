@@ -30,10 +30,10 @@ sees a real camera. No app patching.
 > ✅ **Working on a real Xbox.** The retail Xbox Video Chat app detects the device
 > as a camera and shows live colour video from it.
 
-**Milestone 1 (this repo):** stream a pre-encoded animated **MJPEG** test card at
-320×240 that the retail Xbox Video Chat app displays live in its self-view window.
+**Milestone 1 (this repo):** stream a pre-encoded animated **MJPEG** test card (320×240
+on the Xbox; 160×120 and 640×480 also supported) that the retail Xbox Video Chat app displays live in its self-view window.
 Audio (the separate Xbox Communicator, a.k.a. "Hawk" — see
-[Eagle](https://github.com/Team-Resurgent/Eagle)), other resolutions and real
+[Eagle](https://github.com/Team-Resurgent/Eagle)), real
 camera input are future work.
 
 ## How it works
@@ -52,8 +52,8 @@ Falcon reproduces this:
 - **`ov519_stream.c`** — packetizes the MJPEG frames with OV519 SOF/EOF framing.
 - **`falcon_class.c`** — a custom TinyUSB class driver: owns interface 0, handles
   `SET_INTERFACE` (alt→bandwidth), drives the iso IN endpoint.
-- **`tools/gen_checkerboard_jpegs.py`** — pre-encodes the checkerboard frames
-  into `main/checkerboard_jpegs.h`.
+- **`tools/gen_checkerboard_jpegs.py`** — pre-encodes the animated test-card frames
+  (all three sizes, `--multi`) into `main/checkerboard_jpegs.h`.
 
 Spec + provenance: the reverse-engineering behind this is the Darkone83 /
 Team Resurgent "Xbox-live-camera-research-project" (EEPROM descriptor, OV519 init,
@@ -75,7 +75,8 @@ Pick the USB identity in `menuconfig` → *Falcon camera emulator*:
 
 To regenerate the frames (e.g. different pattern/size):
 ```bash
-python tools/gen_checkerboard_jpegs.py --out main/checkerboard_jpegs.h
+python tools/gen_checkerboard_jpegs.py --out main/checkerboard_jpegs.h \
+    --image tools/testcard.png --multi
 ```
 
 The project builds with **no extra setup** — the two things below are handled for
@@ -128,7 +129,11 @@ Wireshark+USBPcap to watch the OV519 control traffic and carve out a JPEG.
 - **Limitations / future work:**
   - Video is a fixed pre-encoded test card (no real camera or live source yet);
     replace it with `tools/gen_checkerboard_jpegs.py --image <file> [--animate]`.
-  - Only the 320×240 mode has been tested on the Xbox; other resolutions the app
-    offers (160×120, 176×144, 352×288, 640×480) are untested.
+  - **Resolutions:** the firmware serves 160×120, 320×240 and 640×480 test cards,
+    picked at stream start from the OV519 size registers the host programs
+    (`0x10` = width/16, `0x11` = height/8). The Video Chat app only ever requests
+    320×240 (verified on hardware); the other two sizes are checked offline by
+    decoding them with the app's own JPEG decoder (176×144 / 352×288 reuse the
+    160 / 320 register values and are scaled by the app).
   - No audio: the Xbox Communicator ("Hawk") is a separate device and isn't emulated
     here — see [Eagle](https://github.com/Team-Resurgent/Eagle) for that.
