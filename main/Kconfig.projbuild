@@ -85,14 +85,6 @@ if FALCON_LIVE_CAMERA
         default 13
 endif
 
-config FALCON_COMPOSITE_COMM
-    bool "EXPERIMENT: also expose the Xbox Communicator (audio) as extra interfaces"
-    default n
-    help
-        Adds two vendor-class 0x78 interfaces (headphone OUT 0x04, mic IN 0x82)
-        to the camera's configuration, using the camera's VID/PID. Audio is a
-        test tone (see tone.c); headphone data is only measured.
-
 config FALCON_WIFI_LOG
     bool "WiFi UDP live-log broadcast (debug only; needs main/wifi_creds.h)"
     default n

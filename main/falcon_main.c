@@ -60,12 +60,6 @@ void app_main(void) {
     extern volatile uint32_t g_ov_ctrl_rd, g_ov_ctrl_wr, g_ov_ctrl_other;
     for (uint32_t t = 0;; t++) {
         vTaskDelay(pdMS_TO_TICKS(2000));
-        #if defined(CONFIG_FALCON_COMPOSITE_COMM)
-        { extern volatile uint32_t g_hawk_open,g_hawk_ctrl_rate,g_hawk_mic_pkts,g_hawk_mic_err,g_hawk_out_pkts;
-          ESP_LOGI(TAG, "HAWK open=%lu rateReq=%lu micPkts=%lu micErr=%lu hpPkts=%lu",
-                   (unsigned long)g_hawk_open,(unsigned long)g_hawk_ctrl_rate,(unsigned long)g_hawk_mic_pkts,
-                   (unsigned long)g_hawk_mic_err,(unsigned long)g_hawk_out_pkts); }
-#endif
         #if defined(CONFIG_FALCON_LIVE_CAMERA)
         { uint32_t f, l, ms, d; falcon_live_stats(&f, &l, &ms, &d);
           ESP_LOGI(TAG, "LIVE frames=%lu lastJpeg=%luB enc=%lums drops=%lu",

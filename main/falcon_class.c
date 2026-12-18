@@ -12,10 +12,6 @@
 #include "esp_log.h"
 #include "usb_descriptors.h"
 #include "ov519_emu.h"
-#include "sdkconfig.h"
-#if defined(CONFIG_FALCON_COMPOSITE_COMM)
-#include "hawk_comm.h"
-#endif
 
 static const char *TAG = "falcon.cls";
 
@@ -136,9 +132,6 @@ static void stop_stream(uint8_t rhport) {
     if (s_streaming) ESP_LOGI(TAG, "stream stop");
     s_streaming = false;
     s_inflight  = false;
-#if defined(CONFIG_FALCON_COMPOSITE_COMM)
-    if (!hawk_stream_active())
-#endif
     usbd_sof_enable(rhport, SOF_CONSUMER_USER, false);
     usbd_edpt_close(rhport, FALCON_EP_STREAM_IN);
 }
@@ -181,11 +174,7 @@ static uint16_t falcon_open(uint8_t rhport, tusb_desc_interface_t const *itf, ui
     // so the iso TX FIFO ends up broken/undersized -> in DMA mode the engine can't
     // prefill a large packet before the host polls and it truncates. Allocate a size
     // that FITS with headroom (800B = 200 words), and cap the on-wire packet below it.
-    #if defined(CONFIG_FALCON_COMPOSITE_COMM)
-    usbd_edpt_iso_alloc(rhport, FALCON_EP_STREAM_IN, 768);   // leave FIFO room for the mic EP
-#else
     usbd_edpt_iso_alloc(rhport, FALCON_EP_STREAM_IN, 800);
-#endif
 
     // Walk past every alt-setting of interface 0 (and its endpoint) so the core's
     // descriptor parser advances correctly.
@@ -265,18 +254,6 @@ static const usbd_class_driver_t s_falcon_driver = {
 };
 
 usbd_class_driver_t const *usbd_app_driver_get_cb(uint8_t *driver_count) {
-#if defined(CONFIG_FALCON_COMPOSITE_COMM)
-    static const usbd_class_driver_t drivers[2] = {
-        { .name="falcon-cam", .init=falcon_init, .reset=falcon_reset, .open=falcon_open,
-          .control_xfer_cb=falcon_control_xfer, .xfer_cb=falcon_xfer_cb, .sof=falcon_sof },
-    };
-    static usbd_class_driver_t both[2];
-    both[0] = drivers[0];
-    both[1] = hawk_class_driver;
-    *driver_count = 2;
-    return both;
-#else
     *driver_count = 1;
     return &s_falcon_driver;
-#endif
 }

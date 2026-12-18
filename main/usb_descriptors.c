@@ -55,30 +55,14 @@ static const uint8_t s_device_desc[18] = {
 #  define CFG_WTOTAL 0x59  // 89
 #endif
 
-#if defined(CONFIG_FALCON_COMPOSITE_COMM)
-#  include "hawk_comm.h"
-#  define HAWK_BODY \
-    0x09, 0x04, 0x01, 0x00, 0x01, 0x78, 0x02, 0x00, 0x00, \
-    0x09, 0x05, HAWK_EP_HEADPHONE_OUT, 0x05, HAWK_ISO_MAXPKT, 0x00, 0x01, 0x00, 0x00, \
-    0x09, 0x04, 0x02, 0x00, 0x01, 0x78, 0x02, 0x00, 0x00, \
-    0x09, 0x05, HAWK_EP_MIC_IN, 0x05, HAWK_ISO_MAXPKT, 0x00, 0x01, 0x00, 0x00,
-#  define CFG_NITF 3
-#  define CFG_WTOTAL_ALL (CFG_WTOTAL + 36)
-#else
-#  define HAWK_BODY
-#  define CFG_NITF 1
-#  define CFG_WTOTAL_ALL CFG_WTOTAL
-#endif
-
 static const uint8_t s_config_desc[] = {
     // config: wTotalLength, interfaces, bus-powered, 500 mA
-    0x09, TUSB_DESC_CONFIGURATION, (CFG_WTOTAL_ALL) & 0xFF, (CFG_WTOTAL_ALL) >> 8, CFG_NITF, 0x01, 0x00, 0x80, 0xFA,
+    0x09, TUSB_DESC_CONFIGURATION, (CFG_WTOTAL) & 0xFF, (CFG_WTOTAL) >> 8, 0x01, 0x01, 0x00, 0x80, 0xFA,
     ALT0_BODY,
     IFACE_ALT(1), EP_ALT(384),
     IFACE_ALT(2), EP_ALT(512),
     IFACE_ALT(3), EP_ALT(768),
     IFACE_ALT(4), EP_ALT(896),
-    HAWK_BODY
 };
 
 // ---- Strings -------------------------------------------------------------

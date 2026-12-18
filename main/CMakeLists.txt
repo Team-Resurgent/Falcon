@@ -26,9 +26,6 @@ if(CONFIG_IDF_TARGET_ESP32S3)
         "ov519_control.c"
         "ov519_stream.c"
         "falcon_class.c")
-    if(CONFIG_FALCON_COMPOSITE_COMM)
-        list(APPEND falcon_srcs "hawk_comm.c" "tone.c")
-    endif()
     if(CONFIG_FALCON_LIVE_CAMERA)
         list(APPEND falcon_srcs "falcon_cam_live.c")
         list(APPEND falcon_priv_requires esp_timer esp_psram heap)
