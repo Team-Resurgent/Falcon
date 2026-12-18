@@ -15,6 +15,84 @@ choice FALCON_USB_ID
         bool "Sony EyeToy (054C:0155) - Linux gspca_ov519 testable"
 endchoice
 
+config FALCON_LIVE_CAMERA
+    bool "Live camera source (ESP32-S3 + OV2640 via esp32-camera) instead of the test card"
+    depends on IDF_TARGET_ESP32S3
+    default n
+    help
+        Captures from a camera wired to this S3 (default pin map: Freenove
+        ESP32-S3 WROOM CAM / ESP32-S3-EYE), JPEG-encodes each frame as 4:2:0 in the
+        segment order the Xbox Video Chat minidriver requires, and streams it
+        through the OV519 emulation. Needs PSRAM (see sdkconfig.defaults.s3cam).
+
+if FALCON_LIVE_CAMERA
+    config FALCON_CAM_JPEG_QUALITY
+        int "JPEG quality (1-100)"
+        range 10 95
+        default 72
+        help
+            72 matches the test card. The encoder lowers it automatically when a
+            frame would not fit the frame buffer.
+
+    config FALCON_CAM_VFLIP
+        bool "Flip image vertically"
+        default n
+    config FALCON_CAM_HMIRROR
+        bool "Mirror image horizontally"
+        default n
+
+    config FALCON_CAM_PIN_XCLK
+        int "XCLK GPIO"
+        default 15
+    config FALCON_CAM_PIN_SIOD
+        int "SCCB SDA GPIO"
+        default 4
+    config FALCON_CAM_PIN_SIOC
+        int "SCCB SCL GPIO"
+        default 5
+    config FALCON_CAM_PIN_D0
+        int "D0 (Y2) GPIO"
+        default 11
+    config FALCON_CAM_PIN_D1
+        int "D1 (Y3) GPIO"
+        default 9
+    config FALCON_CAM_PIN_D2
+        int "D2 (Y4) GPIO"
+        default 8
+    config FALCON_CAM_PIN_D3
+        int "D3 (Y5) GPIO"
+        default 10
+    config FALCON_CAM_PIN_D4
+        int "D4 (Y6) GPIO"
+        default 12
+    config FALCON_CAM_PIN_D5
+        int "D5 (Y7) GPIO"
+        default 18
+    config FALCON_CAM_PIN_D6
+        int "D6 (Y8) GPIO"
+        default 17
+    config FALCON_CAM_PIN_D7
+        int "D7 (Y9) GPIO"
+        default 16
+    config FALCON_CAM_PIN_VSYNC
+        int "VSYNC GPIO"
+        default 6
+    config FALCON_CAM_PIN_HREF
+        int "HREF GPIO"
+        default 7
+    config FALCON_CAM_PIN_PCLK
+        int "PCLK GPIO"
+        default 13
+endif
+
+config FALCON_COMPOSITE_COMM
+    bool "EXPERIMENT: also expose the Xbox Communicator (audio) as extra interfaces"
+    default n
+    help
+        Adds two vendor-class 0x78 interfaces (headphone OUT 0x04, mic IN 0x82)
+        to the camera's configuration, using the camera's VID/PID. Audio is a
+        test tone (see tone.c); headphone data is only measured.
+
 config FALCON_WIFI_LOG
     bool "WiFi UDP live-log broadcast (debug only; needs main/wifi_creds.h)"
     default n

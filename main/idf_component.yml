@@ -2,5 +2,13 @@
 dependencies:
   idf:
     version: ">=5.5"
+  # USB device camera emulator: ESP32-S3 only (the plain ESP32 has no USB-OTG).
   espressif/esp_tinyusb:
     version: "^1.4.0"
+    rules:
+      - if: "target == esp32s3"
+  # OV2640 capture: plain-ESP32 camera source build, and the S3 live-camera option.
+  espressif/esp32-camera:
+    version: "^2.0.0"
+    rules:
+      - if: "target in [esp32, esp32s3]"

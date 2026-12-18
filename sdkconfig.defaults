@@ -1,7 +1,8 @@
-CONFIG_IDF_TARGET="esp32s3"
+# Common to every target. Target-specific settings live in
+# sdkconfig.defaults.esp32s3 (USB camera emulator) and sdkconfig.defaults.esp32
+# (Freenove ESP32-WROVER camera source); ESP-IDF layers the matching one on top.
 
-# The native USB-OTG port is the emulated camera, so the console + flashing must
-# use UART0 (COM3). USB-Serial-JTAG would fight the TinyUSB device on the PHY.
+# Console + flashing use UART0 on both targets.
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
 CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
@@ -10,14 +11,3 @@ CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
-
-# TinyUSB device stack (esp_tinyusb). No stock class is enabled — Falcon supplies
-# its own descriptors (tud_descriptor_*_cb) and a custom class driver
-# (usbd_app_driver_get_cb). EP0 size is pinned to 8 in tusb_config.h to match the
-# real camera's device descriptor.
-CONFIG_TINYUSB_DEBUG_LEVEL=1
-
-# Force TinyUSB dwc2 SLAVE mode: the ESP32-S3 OTG DMA engine corrupts the EP0
-# SETUP doepdma pointer under heavy iso IN load and crashes (Cache/MMU fault in
-# handle_epout_dma). Slave/FIFO mode copies via CPU and is stable.
-CONFIG_TINYUSB_MODE_SLAVE=y

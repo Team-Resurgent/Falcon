@@ -1,0 +1,15 @@
+CONFIG_IDF_TARGET="esp32s3"
+
+# The native USB-OTG port is the emulated camera, so the console + flashing must
+# use UART0. USB-Serial-JTAG would fight the TinyUSB device on the PHY.
+
+# TinyUSB device stack (esp_tinyusb). No stock class is enabled -- Falcon supplies
+# its own descriptors (tud_descriptor_*_cb) and a custom class driver
+# (usbd_app_driver_get_cb). EP0 size is pinned to 8 in tusb_config.h to match the
+# real camera's device descriptor.
+CONFIG_TINYUSB_DEBUG_LEVEL=1
+
+# Force TinyUSB dwc2 SLAVE mode: the ESP32-S3 OTG DMA engine corrupts the EP0
+# SETUP doepdma pointer under heavy iso IN load and crashes (Cache/MMU fault in
+# handle_epout_dma). Slave/FIFO mode copies via CPU and is stable.
+CONFIG_TINYUSB_MODE_SLAVE=y

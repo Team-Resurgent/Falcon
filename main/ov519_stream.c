@@ -19,6 +19,10 @@
 #include "checkerboard_jpegs.h"
 #include "esp_timer.h"
 #include "esp_log.h"
+#include "sdkconfig.h"
+#if defined(CONFIG_FALCON_LIVE_CAMERA)
+#include "falcon_cam_live.h"
+#endif
 
 // Pacing: wait START_DELAY_US after SET_INTERFACE before the first frame, then
 // stream frames back-to-back (FRAME_GAP_US = 0; raise it to lower the frame rate).
@@ -48,6 +52,21 @@ static uint32_t s_idle;      // idle packets remaining before the next frame
 static bool     s_first;     // next packet is the initial "frame without data"
 static bool s_phase_is_idle(void) { return s_phase == PH_IDLE; }
 
+// Current frame being streamed: the live camera's newest JPEG when available,
+// otherwise the pre-encoded test card.
+static const uint8_t *s_cur_data;
+static uint32_t       s_cur_len;
+static bool           s_cur_live;
+
+static void latch_frame(void) {
+#if defined(CONFIG_FALCON_LIVE_CAMERA)
+    if (s_cur_live) { falcon_live_release(); s_cur_live = false; }
+    if (falcon_live_acquire(&s_cur_data, &s_cur_len)) { s_cur_live = true; return; }
+#endif
+    s_cur_data = s_set->frames[s_frame].data;
+    s_cur_len  = s_set->frames[s_frame].len;
+}
+
 bool ov519_stream_hold(void) {
     return s_phase_is_idle() && esp_timer_get_time() < s_hold_until;
 }
@@ -75,6 +94,9 @@ static void select_set(void) {
     for (int i = 0; i < CB_SET_COUNT; i++)
         if (cb_sets[i].w == w && cb_sets[i].h == h) pick = &cb_sets[i];
     s_set = pick;
+#if defined(CONFIG_FALCON_LIVE_CAMERA)
+    falcon_live_set_size(pick->w, pick->h);
+#endif
     ESP_LOGI("ov519.strm", "mode regs -> %ux%u, streaming %ux%u", w, h, pick->w, pick->h);
 }
 
@@ -86,6 +108,7 @@ void ov519_stream_reset(void) {
     s_idle  = 0;
     s_first = true;
     s_hold_until = esp_timer_get_time() + START_DELAY_US;
+    latch_frame();
 }
 
 // Rewind to this frame's SOF. A frame whose SOF packet never reached the host is
@@ -105,8 +128,8 @@ bool ov519_stream_at_sof(void) {
 
 uint32_t ov519_stream_next_packet(uint8_t *buf, uint16_t maxpkt) {
     if (maxpkt <= OV519_HDR_LEN) return 0;
-    const uint8_t *jpg = s_set->frames[s_frame].data;
-    uint32_t jlen = s_set->frames[s_frame].len;
+    const uint8_t *jpg = s_cur_data;
+    uint32_t jlen = s_cur_len;
 
     // Pad the transmitted image to a multiple of 8 bytes so the EOF length field
     // (image bytes / 8) is EXACT, not rounded up. The Xbox KS framer appears to
@@ -160,7 +183,7 @@ uint32_t ov519_stream_next_packet(uint8_t *buf, uint16_t maxpkt) {
     // and bytes 14-15 (LE) = image-data length / 8. We were sending length 0 every
     // frame -> the parser saw a length mismatch and flagged every frame as an error
     // (fail counter -> backoff -> blank green). Fill the real length now.
-    uint32_t jlen_done = s_set->frames[s_frame].len;   // accumulated frame == the JPEG
+    uint32_t jlen_done = s_cur_len;                    // accumulated frame == the JPEG
     uint32_t plen_done = (jlen_done + 7u) & ~7u;    // we transmitted this many (padded to /8)
     write_ov519_header(buf, 0x51);
     buf[9] = 0x00;                                  // standard frame, has image
@@ -168,6 +191,7 @@ uint32_t ov519_stream_next_packet(uint8_t *buf, uint16_t maxpkt) {
     buf[14] = (uint8_t)l8;
     buf[15] = (uint8_t)(l8 >> 8);
     s_frame = (s_frame + 1) % s_set->count;
+    latch_frame();                                  // newest live frame (or next test card)
     s_off   = 0;
     s_idle  = PACE_IDLE_PACKETS;
     s_phase = PH_IDLE;

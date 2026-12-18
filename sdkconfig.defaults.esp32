@@ -1,0 +1,10 @@
+CONFIG_IDF_TARGET="esp32"
+
+# Freenove ESP32-WROVER(-E) camera board: 8MB quad PSRAM holds the camera frame
+# buffers. The plain ESP32 has no USB-OTG, so this build is a camera *source*
+# only (see main/falcon_cam_esp32.c), not the USB camera emulator.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_QUAD=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_ESP32_REV_MIN_3=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y

@@ -15,6 +15,10 @@
 #include <string.h>
 #include "tusb.h"
 #include "ov519_emu.h"
+#include "sdkconfig.h"
+#if defined(CONFIG_FALCON_COMPOSITE_COMM)
+#include "hawk_comm.h"
+#endif
 #include "esp_log.h"
 
 static const char *TAG = "ov519.ctrl";
@@ -81,6 +85,10 @@ static uint8_t bridge_read(uint8_t reg) {
 // Weak app hook: TinyUSB calls this for every vendor-type control request.
 bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage,
                                 tusb_control_request_t const *request) {
+#if defined(CONFIG_FALCON_COMPOSITE_COMM)
+    if (request->bmRequestType == 0x41 && request->bRequest == TUSB_REQ_SET_FEATURE)
+        return hawk_vendor_control(rhport, stage, request);   // Communicator rate/AGC
+#endif
     if (request->bRequest != OV519_BREQ_REG) {
         // Unknown vendor request: ACK a zero-length / short read so we don't stall
         // the host mid-init. (No known OV519 traffic uses other bRequests.)

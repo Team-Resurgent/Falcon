@@ -13,3 +13,8 @@ __pycache__/
 
 # local secrets
 main/wifi_creds.h
+
+# per-target build dirs / sdkconfigs (see README: building for ESP32)
+build_*/
+sdkconfig.esp32
+sdkconfig.esp32s3
